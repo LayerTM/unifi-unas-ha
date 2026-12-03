@@ -933,3 +933,27 @@ async def test_narrowing_removes_a_row_the_integration_disabled(
         registry.async_get_entity_id("sensor", DOMAIN, f"{config_entry.unique_id}_log_entries")
         is None
     )
+
+
+async def test_device_card_follows_firmware_after_console_update(
+    hass: HomeAssistant, mock_aiounas: AsyncMock, config_entry: MockConfigEntry
+) -> None:
+    """The console's card shows the firmware it runs now, not the one at setup.
+
+    The hub device is registered once at setup; a console that is updated while
+    Home Assistant keeps running must be reflected on the card without a reload.
+    """
+    await _setup(hass, config_entry)
+    hub = _device(hass, config_entry, config_entry.entry_id)
+    assert hub is not None
+    before = hub.sw_version
+
+    coordinator = config_entry.runtime_data.coordinator
+    info = coordinator.data.device_info
+    mock_aiounas.get_device_info.return_value = replace(info, firmware_version="99.1.8")
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    hub = _device(hass, config_entry, config_entry.entry_id)
+    assert hub is not None
+    assert hub.sw_version == "99.1.8" != before

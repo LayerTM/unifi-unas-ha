@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The console's device card follows its firmware.** The card showed the version
+  read when the integration was set up, so a console updated while Home Assistant
+  kept running kept the old version until the next reload. It is now updated as
+  soon as a poll reports a different version.
+
 ## [1.11.2] - 2026-11-26
 
 ### Changed

@@ -16,7 +16,7 @@ from homeassistant.const import (
     CONF_SCAN_INTERVAL,
     CONF_USERNAME,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -163,6 +163,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: UnasConfigEntry) -> bool
         config_entry_id=entry.entry_id, **hub_device_fields(coordinator)
     )
     coordinator.hub_device_id = hub.id
+
+    @callback
+    def _follow_firmware() -> None:
+        # The hub is registered once, above; a console updated while Home
+        # Assistant keeps running would otherwise show the old firmware until
+        # the next reload.
+        if (firmware := coordinator.data.device_info.firmware_version or None) is None:
+            return
+        # Unchanged values are a no-op in the registry.
+        dr.async_get(hass).async_update_device(hub.id, sw_version=firmware)
+
+    entry.async_on_unload(coordinator.async_add_listener(_follow_firmware))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return _succeeded()
 
