@@ -43,6 +43,38 @@ def test_update_info_normalizes_versions_no_false_update() -> None:
     assert info.drive_latest is None
 
 
+def _offered(installed: str, latest: str, drive_installed: str, drive_avail: str | None) -> Any:
+    return UpdateInfo.from_api(
+        {
+            "hardware": {"firmwareVersion": installed},
+            "firmware": {"latest": {"version": latest}},
+            "apps": {
+                "controllers": [
+                    {"name": "drive", "version": drive_installed, "updateAvailable": drive_avail}
+                ]
+            },
+        }
+    )
+
+
+def test_update_info_never_offers_a_version_older_than_installed() -> None:
+    info = _offered("6.1.8", "6.0.20", "4.6.4", "4.5.9")
+    assert info.unifi_os_latest == "6.1.8"
+    assert info.drive_latest == "4.6.4"
+
+
+def test_update_info_keeps_a_newer_offer() -> None:
+    info = _offered("6.0.18", "v6.0.20+abc", "4.6.4", "4.10.0")
+    assert info.unifi_os_latest == "6.0.20"
+    assert info.drive_latest == "4.10.0"  # numeric, not text, ordering
+
+
+def test_update_info_keeps_an_offer_it_cannot_order() -> None:
+    info = _offered("", "6.0.20", "", "4.6.4")
+    assert info.unifi_os_latest == "6.0.20"
+    assert info.drive_latest == "4.6.4"
+
+
 def test_update_info_names_the_offered_release_channel(fixture: Fx) -> None:
     info = UpdateInfo.from_api(
         {

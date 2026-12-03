@@ -12,6 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   read when the integration was set up, so a console updated while Home Assistant
   kept running kept the old version until the next reload. It is now updated as
   soon as a poll reports a different version.
+- **An offered version older than the installed one is no longer shown as the
+  latest.** The console can report an older version than it runs when the
+  release channel trails the installed build; the update entities then showed a
+  "latest" below the installed version. The latest version is now never older
+  than the installed one, for UniFi OS and for UniFi Drive.
 
 ## [1.11.2] - 2026-11-26
 
