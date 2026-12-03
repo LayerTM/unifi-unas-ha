@@ -120,6 +120,31 @@ def _norm_version(value: Any) -> str:
     return v.split("+", 1)[0]
 
 
+def _version_key(version: str) -> tuple[int, ...] | None:
+    """Order key of a normalized dotted version, or None when it has no numbers."""
+    parts: list[int] = []
+    for piece in version.split("-", 1)[0].split("."):
+        if not piece.isdigit():
+            return None
+        parts.append(int(piece))
+    return tuple(parts) or None
+
+
+def _not_older(latest: str, installed: str) -> str | None:
+    """Return *latest* unless it is older than *installed*, else *installed*.
+
+    The console can offer a version older than the one it runs (a release
+    channel that trails the build installed from another); that is not an
+    update. A version that cannot be ordered is kept as offered.
+    """
+    if not latest:
+        return None
+    offered, running = _version_key(latest), _version_key(installed)
+    if offered is not None and running is not None and offered < running:
+        return installed
+    return latest
+
+
 @dataclass(frozen=True, slots=True)
 class Disk:
     """A physical drive with SMART-derived health fields."""
@@ -662,11 +687,17 @@ class UpdateInfo:
         # Installed UniFi OS is under hardware.firmwareVersion (top-level
         # firmwareVersion is empty on real hardware). Normalize both sides so
         # "5.1.19" and "v5.1.19+3fbc1da" don't read as an available update.
+        os_installed = _norm_version(hw.get("firmwareVersion") or d.get("firmwareVersion"))
+        drive_installed = _s(drive.get("version"))
         return cls(
-            unifi_os_installed=_norm_version(hw.get("firmwareVersion") or d.get("firmwareVersion")),
-            unifi_os_latest=_norm_version(latest.get("version")) or None,
-            drive_installed=_s(drive.get("version")),
-            drive_latest=(_norm_version(avail) or None) if isinstance(avail, str) else None,
+            unifi_os_installed=os_installed,
+            unifi_os_latest=_not_older(_norm_version(latest.get("version")), os_installed),
+            drive_installed=drive_installed,
+            drive_latest=(
+                _not_older(_norm_version(avail), _norm_version(drive_installed))
+                if isinstance(avail, str)
+                else None
+            ),
             applications=tuple(Application.from_api(a) for a in installed),
             unifi_os_channel=_channel(latest.get("channel") or fw.get("releaseChannel")),
             drive_channel=_channel(drive.get("releaseChannel")),
