@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-03
+
 ### Fixed
 
 - **The console's device card follows its firmware.** The card showed the version
