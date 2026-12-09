@@ -316,6 +316,8 @@ async def test_a_certificate_swapped_between_the_two_login_requests(
             return None
 
     class _SwappingSession:
+        cookie_jar = aiohttp.DummyCookieJar()
+
         def get(self, *_a: object, **_k: object) -> _OkGet:
             return _OkGet()
 

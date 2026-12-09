@@ -353,7 +353,7 @@ Shared SMB/NFS drives. An API key is denied here (`500`); use session auth.
 
 | Path | Meaning |
 |---|---|
-| `drives[].quota` | quota in bytes; `-1` = unlimited |
+| `drives[].quota` | quota in decimal gigabytes (`3000` = 3 TB); `-1` = unlimited |
 | `drives[].usage` | bytes |
 | `drives[].memberCount` | share members |
 | `drives[].protections.snapshotEnabled` | bool |

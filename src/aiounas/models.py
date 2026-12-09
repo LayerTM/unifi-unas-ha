@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 _TB = 1_000_000_000_000
+# A share's quota is reported in decimal gigabytes (usage is in bytes).
+_BYTES_PER_QUOTA_UNIT = 1_000_000_000
 _CHANNEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
 
 # A drive's model string as the console reports it (the ATA/NVMe identify model).
@@ -586,7 +588,7 @@ class Share:
     type: str
     status: str
     storage_pool_id: str
-    quota_bytes: int | None  # None == unlimited
+    quota_bytes: int | None  # None == unlimited; the console reports decimal GB
     usage: int
     member_count: int
     snapshot_enabled: bool
@@ -603,7 +605,7 @@ class Share:
             type=_s(d.get("type")),
             status=_s(d.get("status")),
             storage_pool_id=_s(d.get("storagePoolId")),
-            quota_bytes=None if quota is None or quota < 0 else quota,
+            quota_bytes=None if quota is None or quota < 0 else quota * _BYTES_PER_QUOTA_UNIT,
             usage=_i0(d.get("usage")),
             member_count=_i0(d.get("memberCount")),
             snapshot_enabled=_b(prot.get("snapshotEnabled")),
