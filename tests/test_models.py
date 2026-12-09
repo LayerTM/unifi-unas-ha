@@ -265,7 +265,9 @@ def test_shares(fixture: Fx) -> None:
     assert shares[0].name == "Share1"
     assert shares[0].quota_bytes is None  # -1 -> unlimited
     assert shares[0].snapshot_enabled is True
-    assert shares[1].quota_bytes == 5000
+    # the console reports a quota in decimal gigabytes (5000 = 5 TB; the same
+    # share has 2.1 TB in use, which 5000 bytes could not hold)
+    assert shares[1].quota_bytes == 5_000_000_000_000
 
 
 def test_identity(fixture: Fx) -> None:
@@ -276,8 +278,15 @@ def test_identity(fixture: Fx) -> None:
 
 def test_share_quota_accepts_numeric_string() -> None:
     # some firmware encodes numbers as strings
-    assert Share.from_api({"name": "x", "quota": "5000"}).quota_bytes == 5000
+    assert Share.from_api({"name": "x", "quota": "5000"}).quota_bytes == 5_000_000_000_000
     assert Share.from_api({"name": "x", "quota": "-1"}).quota_bytes is None
+
+
+def test_share_quota_is_decimal_gigabytes() -> None:
+    assert Share.from_api({"name": "x", "quota": 3000}).quota_bytes == 3_000_000_000_000
+    assert Share.from_api({"name": "x", "quota": -1}).quota_bytes is None
+    assert Share.from_api({"name": "x", "quota": None}).quota_bytes is None
+    assert Share.from_api({"name": "x"}).quota_bytes is None
 
 
 def test_update_info_lists_installed_applications(fixture: Fx) -> None:

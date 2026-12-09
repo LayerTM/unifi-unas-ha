@@ -14,6 +14,7 @@ from abc import ABC, abstractmethod
 from http import HTTPStatus
 
 import aiohttp
+from yarl import URL
 
 from .const import (
     COOKIE_TOKEN,
@@ -159,6 +160,14 @@ class SessionAuth(AbstractAuth):
             "remember": True,
         }
         request_headers = {HEADER_CSRF: self._csrf} if self._csrf else {}
+        # UniFi OS 6 refuses (403) a login that carries a TOKEN cookie, and a
+        # session's jar keeps the one an earlier login set (always for a
+        # hostname, for an IP when the jar is unsafe). The caller's session is
+        # shared, so only this console's cookies are dropped, never the session;
+        # done right before the request, so a login running at the same time
+        # cannot put its cookie back in between.
+        if base_url_host := URL(base_url).host:
+            session.cookie_jar.clear_domain(base_url_host)
         try:
             async with session.post(
                 f"{base_url}{PATH_LOGIN}",

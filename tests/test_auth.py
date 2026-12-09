@@ -120,3 +120,42 @@ async def test_refused_login_is_an_auth_error(status: int) -> None:
                 await SessionAuth("user", "pass").async_prepare(session, base, ssl=False)
     finally:
         await server.close()
+
+
+async def test_login_is_repeatable_on_a_session_whose_jar_kept_the_token() -> None:
+    """UniFi OS 6 answers 403 to a login that carries a ``TOKEN`` cookie.
+
+    A shared session whose jar stores cookies for the console's host (a hostname
+    always, an IP when the jar is unsafe) keeps the cookie of the first login, so
+    the second login (set-up after the config flow, re-login after a 401) was
+    refused as invalid credentials.
+    """
+    logins: list[bool] = []
+
+    async def root(_: web.Request) -> web.Response:
+        return web.Response(text="", headers={"X-CSRF-Token": "csrf-root"})
+
+    async def login(request: web.Request) -> web.Response:
+        had_token = "TOKEN" in request.cookies
+        logins.append(had_token)
+        if had_token:
+            return web.json_response({"error": "forbidden"}, status=403)
+        resp = web.json_response({"ok": True})
+        resp.set_cookie("TOKEN", "jwt-token-value", path="/")
+        return resp
+
+    app = web.Application()
+    app.router.add_get("/", root)
+    app.router.add_post("/api/auth/login", login)
+    server = TestServer(app)
+    await server.start_server()
+    try:
+        base = f"http://{server.host}:{server.port}"
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as session:
+            await SessionAuth("user", "pass").async_prepare(session, base, ssl=False)
+            second = SessionAuth("user", "pass")
+            await second.async_prepare(session, base, ssl=False)
+            assert await second.async_reauth(session, base, ssl=False) is True
+        assert logins == [False, False, False]
+    finally:
+        await server.close()
