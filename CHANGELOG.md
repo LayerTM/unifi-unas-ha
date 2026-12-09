@@ -6,13 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.4] - 2026-12-09
+
 ### Fixed
 
 - **Setting up the integration no longer fails with "invalid credentials" on
   consoles that refuse a login carrying an earlier session cookie.** A user
-  reported that UniFi OS 6 answers such a login with `403`. The shared session kept the cookie of the first login (the
-  configuration check), so the login at set-up, after a `401` and on
-  re-authentication was refused. Every login now starts without the console's
+  reported that UniFi OS 6 answers such a login with `403`. The shared session
+  kept the cookie of the first login (the configuration check), so the login at
+  set-up, after a `401` and on re-authentication was refused. Every login now starts without the console's
   earlier cookies.
 - **A share's storage quota is correct.** The console reports the quota in
   decimal gigabytes (`3000` is 3 TB), which was read as bytes, so the quota
