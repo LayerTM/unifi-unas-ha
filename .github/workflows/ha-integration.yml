@@ -124,10 +124,16 @@ jobs:
           print((at + datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))
           ')
           echo "Resolving as of: $CUTOFF"
+          # On top of the cut-off, the packages that release pins are held to what it
+          # pins (see the newest-release cell): the cut-off alone still lets a package
+          # that core leaves loose float to a release core never ran with.
+          curl -fsS --retry 3 --retry-all-errors -o "$RUNNER_TEMP/ha-constraints.txt" \
+            "https://raw.githubusercontent.com/home-assistant/core/$MIN/homeassistant/package_constraints.txt"
           pip install --require-hashes --no-deps -r .github/ci-tools/requirements.txt
           pip install -e ".[dev]"
-          uv pip install --system --exclude-newer "$CUTOFF" \
+          uv pip install --system --exclude-newer "$CUTOFF" -c "$RUNNER_TEMP/ha-constraints.txt" \
             "pytest-homeassistant-custom-component" "homeassistant==$MIN"
+          pip list | grep -i -E '^(homeassistant|habluetooth) '
           python - "$MIN" <<'EOF'
           import sys
           from homeassistant.const import __version__ as running
