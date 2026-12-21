@@ -74,6 +74,25 @@ jobs:
                                f"but the harness installed {running}")
           EOF
 
+      - name: Pin every package to the set Home Assistant ships
+        if: matrix.ha == 'latest'
+        # Users run Home Assistant's own pinned dependency set, not each package's
+        # newest release. The harness pins `homeassistant==` but not the packages
+        # core pins (a Bluetooth library's major release can drop an API that
+        # core's release still calls), so without this the cell tests a stack
+        # nobody runs. The installed core says which release it is, and that
+        # release's `package_constraints.txt` is applied as a pip constraint: no
+        # version is written here, and a failed fetch fails the step.
+        run: |
+          HA=$(python -c 'from homeassistant.const import __version__; print(__version__)')
+          echo "Home Assistant $HA"
+          curl -fsS --retry 3 --retry-all-errors -o "$RUNNER_TEMP/ha-constraints.txt" \
+            "https://raw.githubusercontent.com/home-assistant/core/$HA/homeassistant/package_constraints.txt"
+          pip install -c "$RUNNER_TEMP/ha-constraints.txt" -e ".[dev,ha]"
+          pip install --require-hashes --no-deps -r .github/ci-tools/requirements.txt
+          python -c 'import sys; from homeassistant.const import __version__ as v; assert v == sys.argv[1], v' "$HA"
+          pip list | grep -i -E '^(homeassistant|habluetooth) '
+
       - name: Install library + oldest supported Home Assistant
         if: matrix.ha == 'minimum'
         # The floor is read from `hacs.json`, which is where it is declared to HACS
@@ -105,10 +124,16 @@ jobs:
           print((at + datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))
           ')
           echo "Resolving as of: $CUTOFF"
+          # On top of the cut-off, the packages that release pins are held to what it
+          # pins (see the newest-release cell): the cut-off alone still lets a package
+          # that core leaves loose float to a release core never ran with.
+          curl -fsS --retry 3 --retry-all-errors -o "$RUNNER_TEMP/ha-constraints.txt" \
+            "https://raw.githubusercontent.com/home-assistant/core/$MIN/homeassistant/package_constraints.txt"
           pip install --require-hashes --no-deps -r .github/ci-tools/requirements.txt
           pip install -e ".[dev]"
-          uv pip install --system --exclude-newer "$CUTOFF" \
+          uv pip install --system --exclude-newer "$CUTOFF" -c "$RUNNER_TEMP/ha-constraints.txt" \
             "pytest-homeassistant-custom-component" "homeassistant==$MIN"
+          pip list | grep -i -E '^(homeassistant|habluetooth) '
           python - "$MIN" <<'EOF'
           import sys
           from homeassistant.const import __version__ as running
