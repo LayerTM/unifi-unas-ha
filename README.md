@@ -123,7 +123,7 @@ Quality: the integration self-reports against Home Assistant's Integration Quali
 
 ## Supported devices
 
-Any Ubiquiti console running **UniFi OS with the UniFi Drive application** and reachable on your LAN. Verified against a UniFi UNAS console (model `UNAS2B`) on **UniFi OS 6.1.11 (release candidate) / Drive 4.6.8**; other UniFi OS consoles that host the Drive app (including the UNAS Pro) are expected to work but have not been verified. Devices are identified by their MAC, so a single Home Assistant can monitor several consoles.
+Any Ubiquiti console running **UniFi OS with the UniFi Drive application** and reachable on your LAN. Verified against a UniFi UNAS console (model `UNAS2B`) on **UniFi OS 6.1.12 (release candidate) / Drive 4.7.13 (release candidate)**; other UniFi OS consoles that host the Drive app (including the UNAS Pro) are expected to work but have not been verified. Devices are identified by their MAC, so a single Home Assistant can monitor several consoles.
 
 Not supported: cloud-only access (UniFi Site Manager), and consoles without the Drive app (there is no storage API to read).
 
