@@ -45,6 +45,9 @@ FLOATING = (
     # The project with its extras: the library and test dependencies are lower
     # bounds, and CI tests the newest release of each.
     re.compile(r'pip install -e "\.(\[[a-z,]+\])?"'),
+    # The same, held to the dependency set the installed Home Assistant release
+    # pins (its own `package_constraints.txt`, fetched for that release).
+    re.compile(r'pip install -c "\$RUNNER_TEMP/ha-constraints\.txt" -e "\.(\[[a-z,]+\])?"'),
     # The project with its extras at the oldest version each dependency allows:
     # the job that proves the floors in `pyproject.toml`.
     re.compile(r'pip install --system --resolution lowest-direct -e "\.(\[[a-z,]+\])?"'),
