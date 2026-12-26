@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A console that cannot be reached is reported in readable text.** With a
+  pinned certificate the reason shown for a failed set-up or update contained
+  the description of an internal Python object. It now names the host, the port
+  and the cause.
+
 ## [1.11.4] - 2026-12-09
 
 ### Fixed
