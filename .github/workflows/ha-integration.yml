@@ -55,14 +55,16 @@ jobs:
         # trailed it by most of a day. The `ha` extra is empty below Python
         # 3.14.2 (see `pyproject.toml`), so the interpreter is checked first.
         run: |
-          python - <<'EOF'
-          import datetime, json, sys, urllib.request
+          curl -fsS --retry 3 --retry-all-errors --max-time 30 -o "$RUNNER_TEMP/ha-pypi.json" \
+            https://pypi.org/pypi/homeassistant/json
+          python - "$RUNNER_TEMP/ha-pypi.json" <<'EOF'
+          import datetime, json, sys
           GRACE = datetime.timedelta(days=3)
           print("Python", sys.version.split()[0])
           assert sys.version_info >= (3, 14, 2), "the ha extra needs Python 3.14.2+"
           from homeassistant.const import __version__ as running
-          with urllib.request.urlopen("https://pypi.org/pypi/homeassistant/json", timeout=30) as r:
-              meta = json.load(r)
+          with open(sys.argv[1], encoding="utf-8") as f:
+              meta = json.load(f)
           newest = meta["info"]["version"]
           uploaded = meta["releases"][newest][0]["upload_time_iso_8601"]
           age = datetime.datetime.now(datetime.UTC) - datetime.datetime.fromisoformat(
@@ -81,13 +83,14 @@ jobs:
         # core pins (a Bluetooth library's major release can drop an API that
         # core's release still calls), so without this the cell tests a stack
         # nobody runs. The installed core says which release it is, and that
-        # release's `package_constraints.txt` is applied as a pip constraint: no
-        # version is written here, and a failed fetch fails the step.
+        # installed package ships that release's `package_constraints.txt`, so its
+        # own copy is the pip constraint: nothing is downloaded for it, no version
+        # or path is written here, and a package without the file fails the step.
         run: |
           HA=$(python -c 'from homeassistant.const import __version__; print(__version__)')
           echo "Home Assistant $HA"
-          curl -fsS --retry 3 --retry-all-errors -o "$RUNNER_TEMP/ha-constraints.txt" \
-            "https://raw.githubusercontent.com/home-assistant/core/$HA/homeassistant/package_constraints.txt"
+          SHIPPED=$(python -c 'import pathlib, homeassistant; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')
+          cp "$SHIPPED" "$RUNNER_TEMP/ha-constraints.txt"
           pip install -c "$RUNNER_TEMP/ha-constraints.txt" -e ".[dev,ha]"
           pip install --require-hashes --no-deps -r .github/ci-tools/requirements.txt
           python -c 'import sys; from homeassistant.const import __version__ as v; assert v == sys.argv[1], v' "$HA"
@@ -126,11 +129,14 @@ jobs:
           echo "Resolving as of: $CUTOFF"
           # On top of the cut-off, the packages that release pins are held to what it
           # pins (see the newest-release cell): the cut-off alone still lets a package
-          # that core leaves loose float to a release core never ran with.
-          curl -fsS --retry 3 --retry-all-errors -o "$RUNNER_TEMP/ha-constraints.txt" \
-            "https://raw.githubusercontent.com/home-assistant/core/$MIN/homeassistant/package_constraints.txt"
+          # that core leaves loose float to a release core never ran with. The floor's
+          # own package ships that list, so it is installed alone first and its copy
+          # constrains the resolution below: nothing else has to answer for it.
           pip install --require-hashes --no-deps -r .github/ci-tools/requirements.txt
           pip install -e ".[dev]"
+          uv pip install --system --exclude-newer "$CUTOFF" --no-deps "homeassistant==$MIN"
+          SHIPPED=$(python -c 'import pathlib, homeassistant; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')
+          cp "$SHIPPED" "$RUNNER_TEMP/ha-constraints.txt"
           uv pip install --system --exclude-newer "$CUTOFF" -c "$RUNNER_TEMP/ha-constraints.txt" \
             "pytest-homeassistant-custom-component" "homeassistant==$MIN"
           pip list | grep -i -E '^(homeassistant|habluetooth) '

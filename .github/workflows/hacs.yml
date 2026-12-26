@@ -12,35 +12,84 @@ defaults:
   run:
     shell: bash
 
+env:
+  # The repository and ref hacs/action validates, for the diagnosis of a failure.
+  HACS_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+  HACS_REF: ${{ github.event.pull_request.head.ref || github.event.ref || github.event.repository.default_branch }}
+
 jobs:
-  hacs:
+  # The validator downloads hacs.json from raw.githubusercontent.com, does not
+  # repeat a refused request and reports it as an invalid file. What fails stays
+  # with the runner (or its route) for minutes, so each try gets its own runner.
+  # The HTTP status behind it is printed when a try fails. A file that is really
+  # wrong fails all three.
+  #
+  # hacs/action is a Docker action, so the runner pulls ghcr.io/hacs/action
+  # while it sets a job up, before the first step. No step can fetch that image
+  # ahead of the runner, the way hassfest.yml does.
+  #
+  # Brand icons ship in-repo (custom_components/unifi_unas_rest/brand/):
+  # since HA 2026.3 custom integrations provide their own icons and are no
+  # longer added to home-assistant/brands.
+  try-1:
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.validate.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The registry answers `toomanyrequests` to anonymous pulls often enough to
-      # colour a run red before any of our code runs. The runner does retry an
-      # action image three times, but backs off only 1-10 seconds, so all three
-      # attempts land inside one rate-limit window. Warm the image first, spread
-      # over a minute: the runner's own pull then follows a window that has just
-      # proven good, with the layers already local. Best effort by design — a
-      # failure here is left to the step below, which is the real gate.
-      - name: Warm the action image cache
-        run: |
-          image=ghcr.io/hacs/action:main  # what hacs/action runs
-          for attempt in 1 2 3; do
-            if docker pull --quiet "$image"; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "::notice::pull attempt $attempt failed for $image; retrying in 30s"
-              sleep 30
-            fi
-          done
-          echo "::warning::could not pre-pull $image after 3 attempts"
-      # Deliberately not pinned. These validate against what Home Assistant and
-      # HACS require *today*, so a pin freezes the check rather than the code it
-      # runs — and its newest release tag (22.5.0, from 2022) long predates the
-      # branch it publishes from, so an updater would move a pin backwards.
-      - uses: hacs/action@main
+      - id: validate
+        continue-on-error: true
+        uses: hacs/action@main
         with:
           category: integration
+      - if: steps.validate.outcome == 'failure'
+        continue-on-error: true
+        run: bash .github/scripts/hacs_diagnose.sh
+
+  try-2:
+    needs: try-1
+    if: ${{ !cancelled() && needs.try-1.outputs.result != 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.validate.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: validate
+        continue-on-error: true
+        uses: hacs/action@main
+        with:
+          category: integration
+      - if: steps.validate.outcome == 'failure'
+        continue-on-error: true
+        run: bash .github/scripts/hacs_diagnose.sh
+
+  try-3:
+    needs: [try-1, try-2]
+    if: >-
+      ${{ !cancelled() && needs.try-1.outputs.result != 'success'
+      && needs.try-2.outputs.result != 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.validate.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: validate
+        continue-on-error: true
+        uses: hacs/action@main
+        with:
+          category: integration
+      - if: steps.validate.outcome == 'failure'
+        continue-on-error: true
+        run: bash .github/scripts/hacs_diagnose.sh
+
+  # The required check.
+  hacs:
+    needs: [try-1, try-2, try-3]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.outputs.result, ' ') }}
+        run: |
+          echo "tries: $RESULTS"
+          [[ " $RESULTS " == *" success "* ]]
