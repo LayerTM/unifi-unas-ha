@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import aiohttp
+
 
 class UnasError(Exception):
     """Base error for all aiounas failures."""
@@ -51,5 +53,17 @@ def describe(err: BaseException) -> str:
     ``str(TimeoutError())`` is ``""``. Interpolated as-is, the cause vanishes and
     a timeout reads exactly like every other failure. The type name is the
     least that still tells them apart.
+
+    aiohttp's own text for a failed connection embeds its ``ssl`` setting, which
+    for a pinned certificate is a Python object's ``repr``; such an error is told
+    by its host, port and cause instead.
     """
+    if isinstance(err, aiohttp.ClientConnectorCertificateError):
+        cause = err.certificate_error
+        return (
+            f"Cannot connect to host {err.host}:{err.port}: "
+            f"{type(cause).__name__}: {describe(cause)}"
+        )
+    if isinstance(err, aiohttp.ClientConnectorError):
+        return f"Cannot connect to host {err.host}:{err.port}: {describe(err.os_error)}"
     return str(err) or type(err).__name__
