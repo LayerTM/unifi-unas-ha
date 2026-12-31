@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.5] - 2026-12-31
+
 ### Fixed
 
 - **A console that cannot be reached is reported in readable text.** With a
