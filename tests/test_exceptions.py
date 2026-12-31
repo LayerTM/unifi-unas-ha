@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import socket
 import ssl
 
 import aiohttp
@@ -43,10 +42,9 @@ def test_describe_never_returns_empty_text() -> None:
 _PIN = aiohttp.Fingerprint(b"\0" * 32)
 
 
-def _closed_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
+# A privileged port nothing listens on. A "free" port picked by the test does not
+# refuse reliably on every host: some accept the connection and then drop it.
+_REFUSED_PORT = 1
 
 
 def _key(ssl_setting: bool | aiohttp.Fingerprint) -> ConnectionKey:
@@ -61,7 +59,7 @@ def _key(ssl_setting: bool | aiohttp.Fingerprint) -> ConnectionKey:
 async def test_describe_names_host_and_cause_of_a_refused_connection(
     scheme: str, ssl_setting: bool | aiohttp.Fingerprint
 ) -> None:
-    port = _closed_port()
+    port = _REFUSED_PORT
     async with aiohttp.ClientSession() as session:
         with pytest.raises(aiohttp.ClientConnectorError) as caught:
             await session.get(f"{scheme}://127.0.0.1:{port}/", ssl=ssl_setting)
